@@ -92,24 +92,50 @@ pub(crate) fn dylib_path() -> &'static String {
 	})
 }
 
+// #[cfg(feature = "load-dynamic")]
+// pub(crate) fn lib_handle() -> &'static libloading::Library {
+// 	G_ORT_LIB.get_or_init(|| {
+// 		// resolve path relative to executable
+// 		let path: std::path::PathBuf = dylib_path().into();
+// 		let absolute_path = if path.is_absolute() {
+// 			path
+// 		} else {
+// 			let relative = std::env::current_exe()
+// 				.expect("could not get current executable path")
+// 				.parent()
+// 				.expect("executable is root?")
+// 				.join(&path);
+// 			if relative.exists() { relative } else { path }
+// 		};
+// 		let lib = unsafe { libloading::Library::new(&absolute_path) }
+// 			.unwrap_or_else(|e| panic!("An error occurred while attempting to load the ONNX Runtime binary at `{}`: {e}",
+// absolute_path.display())); 		Arc::new(lib)
+// 	})
+// }
+
 #[cfg(feature = "load-dynamic")]
 pub(crate) fn lib_handle() -> &'static libloading::Library {
 	G_ORT_LIB.get_or_init(|| {
 		// resolve path relative to executable
 		let path: std::path::PathBuf = dylib_path().into();
-		let absolute_path = if path.is_absolute() {
-			path
-		} else {
-			let relative = std::env::current_exe()
-				.expect("could not get current executable path")
-				.parent()
-				.expect("executable is root?")
-				.join(&path);
-			if relative.exists() { relative } else { path }
-		};
-		let lib = unsafe { libloading::Library::new(&absolute_path) }
-			.unwrap_or_else(|e| panic!("An error occurred while attempting to load the ONNX Runtime binary at `{}`: {e}", absolute_path.display()));
-		Arc::new(lib)
+		let path = path.components().last();
+
+		match pkg_config::Config::new().probe("libonnxruntime") {
+			Ok(library) => {
+				// eprintln!("Found onnxruntime:");
+				// eprintln!("  Version: {:?}", library.version);
+				// eprintln!("  Link paths: {:?}", library.link_paths);
+
+				let lib_path = format!("{}/libonnxruntime.so", library.link_paths.first().unwrap().display());
+				let lib = unsafe { libloading::Library::new(&lib_path) }.unwrap_or_else(|e| panic!("ha gae {:?} {:?}", path, lib_path));
+				return Arc::new(lib);
+			}
+			Err(e) => {
+				println!("Unable to find onnxruntime. Error: {e}");
+			}
+		}
+
+		panic!("onnxruntime.so not found");
 	})
 }
 
