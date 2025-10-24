@@ -120,12 +120,14 @@ pub(crate) fn lib_handle() -> &'static libloading::Library {
 		let path: std::path::PathBuf = dylib_path().into();
 		let path = path.components().last();
 
-		match pkg_config::Config::new().probe("libonnxruntime") {
+		match pkg_config::Config::new()
+			.cargo_metadata(false)
+			.env_metadata(false)
+			.print_system_cflags(false)
+			.print_system_libs(false)
+			.probe("libonnxruntime")
+		{
 			Ok(library) => {
-				// eprintln!("Found onnxruntime:");
-				// eprintln!("  Version: {:?}", library.version);
-				// eprintln!("  Link paths: {:?}", library.link_paths);
-
 				let lib_path = format!("{}/libonnxruntime.so", library.link_paths.first().unwrap().display());
 				let lib = unsafe { libloading::Library::new(&lib_path) }.unwrap_or_else(|e| panic!("ha gae {:?} {:?}", path, lib_path));
 				return Arc::new(lib);
